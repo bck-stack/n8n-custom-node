@@ -27,23 +27,23 @@ A custom-built n8n node designed to seamlessly fetch data from any external API,
 ### Prerequisites
 - Node.js 18+
 - n8n installed (local or self-hosted)
-- TypeScript: `npm install -g typescript`
 
 ### Setup
 
 ```bash
-git clone https://github.com/bck-stack/n8n-custom-node
-cd n8n-custom-node
+git clone https://github.com/bck-stack/custom-n8n-integration-node
+cd custom-n8n-integration-node
 npm install
 npm run build
 ```
 
 ### Link to n8n
 
-**Option A — Custom nodes directory:**
+**Option A — Custom extensions folder:**
 ```bash
-# Copy built files to n8n custom nodes folder
-cp -r dist/ ~/.n8n/custom/
+npm pack                               # creates n8n-nodes-http-transform-1.1.0.tgz
+mkdir -p ~/.n8n/custom && cd ~/.n8n/custom
+npm init -y && npm install /path/to/n8n-nodes-http-transform-1.1.0.tgz
 ```
 
 **Option B — npm link (development):**
@@ -60,15 +60,17 @@ Restart n8n — the "HTTP Transform" node will appear in the node panel.
 ## Project Structure
 
 ```
-n8n-custom-node/
-├── nodes/
-│   └── HttpTransform/
-│       └── HttpTransform.node.ts   # Main node implementation
+custom-n8n-integration-node/
+├── nodes/HttpTransform/
+│   ├── HttpTransform.node.ts         # Node definition + execute()
+│   ├── transform.ts                  # Pure transform helpers (unit-tested)
+│   └── httpTransform.svg             # Node icon
 ├── credentials/
-│   └── HttpTransformApi.credentials.ts  # API key credential
-├── package.json                    # n8n node manifest
-├── tsconfig.json                   # TypeScript config
-└── README.md
+│   └── HttpTransformApi.credentials.ts  # Base URL + auth header, with "Test" support
+├── scripts/copy-icons.mjs            # Copies icons into dist/ after tsc
+├── test/                             # vitest: helpers + execute() with a mocked n8n context
+├── package.json                      # n8n node manifest
+└── tsconfig.json
 ```
 
 ---
@@ -77,25 +79,41 @@ n8n-custom-node/
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| URL | String | Target API endpoint |
-| Method | Options | GET / POST / PUT |
-| Auth Token | String | Bearer token (from credentials) |
-| Field Mappings | Fixed Collection | input_field → output_field renames |
-| Additional Headers | Fixed Collection | Extra request headers |
+| Method | Options | GET / POST / PUT / PATCH / DELETE |
+| URL | String | Full URL, or a path when the credential has a Base URL |
+| Use Credentials | Boolean | Apply Base URL + auth header from the credential |
+| Query Parameters | Fixed Collection | `?name=value` pairs |
+| Request Headers | Fixed Collection | Extra request headers |
+| Request Body (JSON) | JSON | Body for POST / PUT / PATCH / DELETE |
+| Timeout (ms) | Number | Request timeout |
+| Transform Mode | Options | None · Extract field · Filter array · Rename keys · Pick fields |
+| Field Path | String | Where to read from: `data.items`, `items[0].id`, `items.-1` (last) |
+| Filter | Field / Operator / Value | equals, not equals, contains, greater/less than, exists — nested fields allowed |
+| Key Mappings | Fixed Collection | `from → to` renames (works on objects and arrays) |
+| Fields to Keep | String | `id, name, address.city as city` |
+| Split Array Into Items | Boolean | One n8n item per array element |
+| Output Field Name | String | Key for the result when not splitting (default `result`) |
+
+Errors are reported per item with n8n's error types; with **Continue On Fail** enabled the node outputs
+`{ "error": "..." }` for the failing item and keeps going.
 
 ---
 
-## Example Output
+## Example
+
+Response from `GET https://api.example.com/products`:
 
 ```json
-{
-  "id": 42,
-  "product_name": "Widget Pro",
-  "price_usd": 29.99,
-  "in_stock": true,
-  "_source": "https://api.example.com/products/42",
-  "_fetched_at": "2025-01-15T10:30:00Z"
-}
+{ "data": [
+  { "id": 42, "name": "Widget Pro", "price": 29.99, "stock": { "available": true } },
+  { "id": 43, "name": "Widget Lite", "price": 9.99, "stock": { "available": false } }
+] }
+```
+
+Settings: *Filter array* · Field Path `data` · Field `stock.available` equals `true` · *Split Array Into Items* on:
+
+```json
+{ "id": 42, "name": "Widget Pro", "price": 29.99, "stock": { "available": true } }
 ```
 
 ---
@@ -103,24 +121,20 @@ n8n-custom-node/
 ## Development
 
 ```bash
-# Watch mode — auto-recompile on change
-npm run dev
-
-# Build for production
-npm run build
-
-# Lint
-npm run lint
+npm run dev        # watch mode
+npm run typecheck  # strict TypeScript check
+npm test           # vitest
+npm run build      # dist/ + icons
 ```
 
 ---
 
 ## Credential Setup in n8n
 
-1. Open n8n → Settings → Credentials
-2. Create new → "HTTP Transform API"
-3. Enter your API key/token
-4. Reference the credential in the node
+1. Open n8n → Credentials → **Create** → "HTTP Transform API"
+2. Fill in **Base URL**, **Auth Header Name** (e.g. `Authorization` or `X-API-Key`) and **Auth Header Value**
+3. Optional: set **Test Path** (e.g. `/me`) and click **Test** — n8n calls it with your header
+4. In the node, enable **Use Credentials** and select the credential
 
 ---
 

@@ -1,23 +1,26 @@
 {
   "name": "n8n-nodes-http-transform",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "n8n custom node: HTTP request + data transformation in a single node",
-  "keywords": ["n8n-community-node-package"],
+  "keywords": ["n8n-community-node-package", "n8n", "http", "transform"],
   "license": "MIT",
-  "homepage": "https://github.com/bck-stack/n8n-custom-node",
+  "homepage": "https://github.com/bck-stack/custom-n8n-integration-node",
   "author": {
     "name": "bck-stack"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/bck-stack/n8n-custom-node.git"
+    "url": "https://github.com/bck-stack/custom-n8n-integration-node.git"
   },
-  "main": "index.js",
+  "engines": {
+    "node": ">=18.10"
+  },
   "scripts": {
-    "build": "tsc && gulp build:icons",
-    "dev": "tsc --watch",
-    "lint": "eslint nodes --ext .ts",
-    "prepublishOnly": "npm run build"
+    "build": "tsc -p tsconfig.json && node scripts/copy-icons.mjs",
+    "dev": "tsc -p tsconfig.json --watch",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "files": ["dist"],
   "n8n": {
@@ -30,9 +33,10 @@
     ]
   },
   "devDependencies": {
-    "@types/node": "^20.0.0",
-    "typescript": "^5.4.5",
-    "n8n-workflow": "^1.0.0"
+    "@types/node": "^20.14.0",
+    "n8n-workflow": "^1.60.0",
+    "typescript": "^5.5.4",
+    "vitest": "^2.1.0"
   },
   "peerDependencies": {
     "n8n-workflow": "*"
